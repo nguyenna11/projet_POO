@@ -21,13 +21,19 @@
 #   -classpath : repertoire dans lequel sont cherches les .class deja compiles
 #   -sourcepath : repertoire dans lequel sont cherches les .java (dependances)
 
-all: testInvader testLecture
+all: testInvader testLecture testStrategies
+
+testStrategies:
+	javac -d bin -classpath lib/gui.jar -sourcepath src src/TestStrategies.java
+
+exeStrategies:
+	java -classpath bin:lib/gui.jar TestStrategies cartes/carteSujet.map
 
 testInvader:
 	javac -d bin -classpath lib/gui.jar -sourcepath src src/TestInvader.java
 
 testLecture:
-	javac -d bin -sourcepath src src/TestLecteurDonnees.java
+	javac -d bin -classpath lib/gui.jar -sourcepath src src/TestLecteurDonnees.java
 
 # Execution:
 # on peut taper directement la ligne de commande :

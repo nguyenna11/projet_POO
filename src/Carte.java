@@ -1,110 +1,95 @@
 import java.util.ArrayList;
-
+import java.util.Collections;
+import java.util.List;
 
 public class Carte {
-    private int tailleCases;
-    private int nbColonnes;
-    private int nbLignes;
-    private ArrayList<Case> cases = new ArrayList<Case>(); //Matrice en forme de tableau ArrayList car on ajoute des éléments et pour rechercher un élément o(n) (0,0)[0] , (0,1)[1], etc...
+    private final int tailleCases;
+    private final int nbColonnes;
+    private final int nbLignes;
+    private final List<Case> cases;
 
-    public Carte(int tailleCase,int nbLignes, int nbColonnes){
-        this.setTailleCases(tailleCases);
-        this.setNbColonnes(nbColonnes);
-        this.setNbLignes(nbLignes);
-    }
-    
-    public int getTailleCases(){
-        return this.tailleCases;
-    }
-    public int getNbLignes(){
-        return this.nbLignes;
-    }
-    public int getNbColonnes(){
-        return this.nbColonnes;
-    }
-    public Case getCase(int ligne,int colonne){ // Recherche dans le tableau cases
-        if (ligne > 0|ligne>=nbLignes |colonne<0|colonne>=nbColonnes){
-            throw new IllegalArgumentException("La case est hors de la carte");
-        }
-        return cases.get(ligne*nbColonnes +colonne);
-    }
-    public void setTailleCases(int tailleCases){
-        if (tailleCases<=0){
-            throw new IllegalArgumentException("La taille de la case doit être strictement positif !");
-        }
-        this.tailleCases = tailleCases;
-    }
-    public void setNbColonnes(int nbColonnes){
-        if (nbColonnes<=0){
-            throw new IllegalArgumentException("Le nombre de colonnes doit être strictement positif !");
-        }
-        this.nbColonnes = nbColonnes;
-    }
-    public void setNbLignes(int nbLignes){
-        if (nbLignes<=0){
-            throw new IllegalArgumentException("Le nombre de ligne doit être strictemnt positif !");
+    public Carte(int nbLignes, int nbColonnes, int tailleCases) {
+        if (nbLignes <= 0 || nbColonnes <= 0 || tailleCases <= 0) {
+            throw new IllegalArgumentException("Dimensions et taille des cases doivent être positives.");
         }
         this.nbLignes = nbLignes;
+        this.nbColonnes = nbColonnes;
+        this.tailleCases = tailleCases;
+        this.cases = new ArrayList<>(Collections.nCopies(nbLignes * nbColonnes, null));
     }
 
-    public boolean caseExiste(Case src){ //Fonction qui vérifie si la case est bien dans la carte 
-        if (src.getLigne()>=getNbLignes() |src.getColonne()>=getNbColonnes()){ // Je n'ai pas mis <0 car dans Case on a déja les vérifications  
-            return false;
-        }
-        return true;
+    public int getTailleCases() {
+        return tailleCases;
     }
-    public boolean voisinExiste(Case src, Direction dir){ //Fonction qui permet de vérifier si on a un voisin proche qui n'est pas hors de la carte 
-        if (caseExiste(src)==false){
+
+    public int getNbLignes() {
+        return nbLignes;
+    }
+
+    public int getNbColonnes() {
+        return nbColonnes;
+    }
+
+    public Case getCase(int ligne, int colonne) {
+        if (!coordonneesValides(ligne, colonne)) {
+            throw new IllegalArgumentException("La case est hors de la carte.");
+        }
+        Case c = cases.get(ligne * nbColonnes + colonne);
+        if (c == null) {
+            throw new IllegalStateException("La case n'a pas encore été initialisée.");
+        }
+        return c;
+    }
+
+    public void setCase(int ligne, int colonne, Case c) {
+        if (!coordonneesValides(ligne, colonne) || c == null
+                || c.getLigne() != ligne || c.getColonne() != colonne) {
+            throw new IllegalArgumentException("La case doit correspondre aux coordonnées indiquées.");
+        }
+        cases.set(ligne * nbColonnes + colonne, c);
+    }
+
+    public boolean caseExiste(Case src) {
+        return src != null && coordonneesValides(src.getLigne(), src.getColonne());
+    }
+
+    public boolean voisinExiste(Case src, Direction dir) {
+        if (!caseExiste(src) || dir == null) {
             return false;
         }
-       switch (dir) {
-            case NORD:
-                if (src.getLigne()-1<0){
-                    return false;
-                }
-                
-            case SUD:
-                if (src.getLigne()+1>=nbLignes){
-                    return false;
-                }
-            case EST :
-                if (src.getColonne()+1>=nbColonnes){
-                    return false;
-                }
-            case OUEST:
-                if (src.getColonne()-1<0){
-                    return false;
-                }
-            default :
-                return true;
-        }
-    } 
-
-    public Case getVoisin(Case src, Direction dir){ //On veut obtenir la case du voisin et selon moi  elle permet de faire un déplacement d'une case 
-        if (caseExiste(src)==false){
-            throw new IllegalArgumentException("La case source n'est pas dans la carte !");
-        }
-        if (voisinExiste(src, dir)==false){
-            throw new IllegalArgumentException("Le voisin n'existe pas !");
-        }
-        Case voisin = new Case(0, 0, null);
         switch (dir) {
             case NORD:
-                voisin = getCase((src.getLigne())-1, src.getColonne());
-                return voisin;
+                return src.getLigne() > 0;
             case SUD:
-                voisin = getCase((src.getLigne())+1, src.getColonne());
-                return voisin;
-            case EST :
-                voisin = getCase(src.getLigne(), (src.getColonne())+1);
-                return voisin;
+                return src.getLigne() + 1 < nbLignes;
+            case EST:
+                return src.getColonne() + 1 < nbColonnes;
             case OUEST:
-                voisin = getCase(src.getLigne(), (src.getColonne())-1);
-                return voisin;
-            default :
-                System.out.println("Direction inconnue"); 
-                return src;
+                return src.getColonne() > 0;
+            default:
+                return false;
         }
     }
-    
+
+    public Case getVoisin(Case src, Direction dir) {
+        if (!voisinExiste(src, dir)) {
+            throw new IllegalArgumentException("Le voisin n'existe pas.");
+        }
+        switch (dir) {
+            case NORD:
+                return getCase(src.getLigne() - 1, src.getColonne());
+            case SUD:
+                return getCase(src.getLigne() + 1, src.getColonne());
+            case EST:
+                return getCase(src.getLigne(), src.getColonne() + 1);
+            case OUEST:
+                return getCase(src.getLigne(), src.getColonne() - 1);
+            default:
+                throw new IllegalArgumentException("Direction inconnue.");
+        }
+    }
+
+    private boolean coordonneesValides(int ligne, int colonne) {
+        return ligne >= 0 && ligne < nbLignes && colonne >= 0 && colonne < nbColonnes;
+    }
 }

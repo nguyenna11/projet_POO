@@ -1,42 +1,55 @@
-class Drone extends Robot{
-    private int numero ;
-    private static final int CAPACITE_MAX = 10000; //static : une seule copie pour tous les drones final : valeur non modifiable 
-    
-    public Drone(Case position,int reservoir, double vitesse,int numero){
-        super(position,reservoir,vitesse);
-        this.setNumero(numero);
+public class Drone extends Robot {
+    private static final int CAPACITE_MAX = 10000;
+    private static final double VITESSE_MAX = 150;
+
+    public Drone(Case position) {
+        this(position, 100);
     }
 
-    public void setNumero(int numero){
-        if (numero<=0){
-            throw new IllegalArgumentException("Le numero doit être strictement positif !");
+    public Drone(Case position, double vitesse) {
+        super(position, CAPACITE_MAX, CAPACITE_MAX, vitesse);
+        if (vitesse > VITESSE_MAX) {
+            throw new IllegalArgumentException("La vitesse du drone ne peut pas dépasser 150 km/h.");
         }
-        this.numero = numero;
-    }
-
-
-    @Override
-    public double setVitesse(NatureTerrain nature){ //Implémenter la notion de vitesse ne sait pas comment faire
-        vitesse = 100;
-        return 100;
     }
 
     @Override
-    public int deverserEau(){
-        if (reservoir==0){
-            throw new IllegalArgumentException("Le drone ne peut pas deverser d'eau car son réservoir est nulle !");
-        }
-        int v = reservoir;
-        reservoir = 0;
-        return  v;
+    public double getVitesse(NatureTerrain nature) {
+        return getVitesseBase();
     }
-
 
     @Override
-    public void remplirReservoir(Carte carte) {
-        if (reservoir != CAPACITE_MAX){
-        reservoir=CAPACITE_MAX;
+    public int deverserEau() {
+        int volume = getNbLitresRobot();
+        if (volume <= 0) {
+            throw new IllegalStateException("Le réservoir du drone est vide.");
         }
+        setNbLitresRobot(0);
+        return volume;
     }
-}   
 
+    @Override
+    public void remplirReservoir() {
+        setNbLitresRobot(CAPACITE_MAX);
+    }
+
+    @Override
+    public boolean autorisationDeplacement(NatureTerrain nature) {
+        return nature != null;
+    }
+
+    @Override
+    public boolean peutSeRemplir(Carte carte) {
+        return getPosition().getNature() == NatureTerrain.EAU;
+    }
+
+    @Override
+    public long dureeDeversement() {
+        return 30;
+    }
+
+    @Override
+    public long dureeRemplissage() {
+        return 30 * 60;
+    }
+}

@@ -1,3 +1,5 @@
+import java.util.Objects;
+
 public class Case {
     private int ligne;
     private int colonne;
@@ -35,6 +37,20 @@ public class Case {
     }
     public boolean memeCase(Case autre){ // Si c'est les même case
         return ligne ==autre.ligne && colonne==autre.colonne;
+    }
+
+    @Override // Required for Dijkstra's coordinate-based collections.
+    public boolean equals(Object other){
+        if(other instanceof Case){
+            Case eve = (Case) other;
+            return eve.getLigne() == this.getLigne() && eve.getColonne() == this.getColonne();
+        }
+        return false; 
+    }
+
+    @Override //pareil essentiel pour Hashmap et hashset de Disjtra
+    public int hashCode(){
+        return Objects.hash(this.getLigne(), this.getColonne());
     }
 
 

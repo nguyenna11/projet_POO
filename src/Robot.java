@@ -1,49 +1,137 @@
-public abstract class Robot{
-    private Case position; //Position du robot 
-    private TypeRobot type; //Drone,Roues etc...
-    private int reservoir;
-    private double vitesse; // Vitesse selon la nature du terrain
+import java.util.List;
 
+public abstract class Robot {
+    private Case position;
+    private long dateDisponible;
+    private int nbLitresRobot;
+    private final int tailleReservoir;
+    private final int volumeIntervention;
+    private final double vitesseBase;
+    private StrategieChemin strategieChemin = new Dijkstra();
 
-    public Robot(Case position, TypeRobot type,double vitesse){
-        this.setPosition(position);
-        this.type=type;
-        this.setReservoir();
-        this.setVitesse(position.getNature());
-    }
-
-    public Case getPosition(){
-        return this.position;
-    }
-    public TypeRobot getType(){
-        return this.type;
-    }
-    public int getReservoir(){
-        return this.reservoir;
-    }
-    public double getVitesse(){
-        return this.vitesse;
+    protected Robot(Case position, int volumeIntervention, int tailleReservoir, double vitesseBase) {
+        if (position == null || volumeIntervention <= 0 || tailleReservoir == 0 || tailleReservoir < -1
+                || !Double.isFinite(vitesseBase) || vitesseBase <= 0) {
+            throw new IllegalArgumentException("Paramètres du robot invalides.");
+        }
+        this.position = position;
+        this.volumeIntervention = volumeIntervention;
+        this.tailleReservoir = tailleReservoir;
+        this.nbLitresRobot = tailleReservoir;
+        this.vitesseBase = vitesseBase;
     }
 
-    public void setPosition(Case position){
-         this.position = position;
+    public Case getPosition() {
+        return position;
     }
-    public void setReservoir(){
-        switch (type) {
-            case DRONE:
-                this.reservoir = 10000;
-                break;
-            case ROUES:
-                this.reservoir = 5000;
-            case CHENILLES:
-                this.reservoir = 2000;
-            case PATTES :
-                this.reservoir = 1000000000;
-            default:
-                System.out.println("Le type de robot n'existe pas !");
+
+    public void setPosition(Case position) {
+        if (position == null) {
+            throw new IllegalArgumentException("La position du robot est obligatoire.");
+        }
+        this.position = position;
+    }
+
+    public int getVolumeIntervention() {
+        return volumeIntervention;
+    }
+
+    public int getNbLitresRobot() {
+        return nbLitresRobot;
+    }
+
+    public void setNbLitresRobot(int nbLitresRobot) {
+        if (tailleReservoir < 0) {
+            this.nbLitresRobot = -1;
+        } else if (nbLitresRobot < 0 || nbLitresRobot > tailleReservoir) {
+            throw new IllegalArgumentException("Le volume d'eau doit être compris entre 0 et la capacité.");
+        } else {
+            this.nbLitresRobot = nbLitresRobot;
         }
     }
-    public abstract double setVitesse(NatureTerrain nature);
-    public abstract void deverserEau(int volumeEau); //Déverser eau sur le terrain selon le type de robot
-    public abstract void remplirReservoir(); //Réservoir limité pour chaque type de robots
+
+    public int getTailleReservoir() {
+        return tailleReservoir;
+    }
+
+    protected double getVitesseBase() {
+        return vitesseBase;
+    }
+
+    public long getDateDisponible() {
+        return dateDisponible;
+    }
+
+    public void setDateDisponible(long dateDisponible) {
+        this.dateDisponible = Math.max(this.dateDisponible, dateDisponible);
+    }
+
+    public boolean estDisponible(long date) {
+        return date >= dateDisponible;
+    }
+
+    public void setStrategieChemin(StrategieChemin strategieChemin) {
+        if (strategieChemin == null) {
+            throw new IllegalArgumentException("La stratégie de chemin est obligatoire.");
+        }
+        this.strategieChemin = strategieChemin;
+    }
+
+    public boolean aDeLEau() {
+        return tailleReservoir < 0 || nbLitresRobot > 0;
+    }
+
+    protected boolean estAProximiteDeLEau(Carte carte) {
+        if (carte == null || !carte.caseExiste(position)) {
+            return false;
+        }
+        for (Direction direction : Direction.values()) {
+            if (carte.voisinExiste(position, direction)
+                    && carte.getVoisin(position, direction).getNature() == NatureTerrain.EAU) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public double tempsDeDeplacement(Case arrivee, int tailleCases) {
+        return tempsDeDeplacement(position, arrivee, tailleCases);
+    }
+
+    public double tempsDeDeplacement(Case depart, Case arrivee, int tailleCases) {
+        if (depart == null || arrivee == null || tailleCases <= 0) {
+            throw new IllegalArgumentException("Les cases et la taille doivent être valides.");
+        }
+        double vitesseMoyenne = (getVitesse(depart.getNature()) + getVitesse(arrivee.getNature())) / 2.0;
+        return (tailleCases / 1000.0) / vitesseMoyenne * 3600.0;
+    }
+
+    public double tempsPourAllerVers(Case destination, Carte carte) {
+        return strategieChemin.tempsChemin(this, destination, carte);
+    }
+
+    public List<Case> cheminVers(Case destination, Carte carte) {
+        return strategieChemin.plusCourtChemin(this, destination, carte);
+    }
+
+    public void allerVers(Case destination, Carte carte, Simulateur simulateur, DonneesSimulation donnees) {
+        List<Case> chemin = strategieChemin.plusCourtChemin(this, destination, carte);
+        long date = Math.max(simulateur.getDateCourante(), dateDisponible);
+        Case depart = position;
+        for (Case etape : chemin) {
+            long duree = Math.max(1L,
+                    Math.round(tempsDeDeplacement(depart, etape, carte.getTailleCases())));
+            simulateur.ajouteEvenement(new Deplacement(date, this, etape, donnees));
+            date += duree;
+            depart = etape;
+        }
+    }
+
+    public abstract double getVitesse(NatureTerrain nature);
+    public abstract int deverserEau();
+    public abstract void remplirReservoir();
+    public abstract boolean autorisationDeplacement(NatureTerrain nature);
+    public abstract boolean peutSeRemplir(Carte carte);
+    public abstract long dureeDeversement();
+    public abstract long dureeRemplissage();
 }

@@ -9,8 +9,8 @@ public abstract class Evenement implements Comparable<Evenement>  {
         return this.date;
     }
     public void setDate(long date){
-        if (date<=0){
-            throw new IllegalArgumentException("La date doit être strictement positif !");
+        if (date < 0){
+            throw new IllegalArgumentException("La date ne peut pas être négative.");
         }
         this.date = date;
     }
@@ -25,5 +25,14 @@ public abstract class Evenement implements Comparable<Evenement>  {
             return -1;
         }
         return 0;
+    }
+
+    @Override
+    public boolean equals(Object other){
+        if(other instanceof Evenement){
+            Evenement eve = (Evenement) other;
+            return eve.getDate() == this.getDate();
+        }
+        return false; //je l'avais oublié. 
     }
 }
